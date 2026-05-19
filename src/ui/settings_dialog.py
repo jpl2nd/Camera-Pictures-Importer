@@ -84,6 +84,20 @@ class SettingsDialog(QDialog):
 
         layout.addWidget(analysis_group)
 
+        # ── Import behaviour ─────────────────────────────────────────────────
+        import_group = QGroupBox("Import Behaviour")
+        import_form = QFormLayout(import_group)
+
+        self._detect_dates = QCheckBox(
+            "Detect distinct shooting dates and prompt to name each day"
+        )
+        self._detect_dates.setToolTip(
+            "When enabled, a dialog appears before import showing each shooting date "
+            "with a thumbnail so you can give each day its own folder name."
+        )
+        import_form.addRow(self._detect_dates)
+        layout.addWidget(import_group)
+
         # ── Lightroom ────────────────────────────────────────────────────────
         lr_group = QGroupBox("Lightroom")
         lr_form = QFormLayout(lr_group)
@@ -118,6 +132,7 @@ class SettingsDialog(QDialog):
         self._burst_gap.setValue(s.get("burst_gap_seconds", 2.0))
         self._reject_thresh.setValue(s.get("sharpness_reject_threshold", 50.0))
         self._pick_thresh.setValue(s.get("sharpness_pick_threshold", 200.0))
+        self._detect_dates.setChecked(s.get("detect_distinct_dates", False))
         self._lr_auto.setChecked(s.get("open_lightroom_on_import", False))
         self._lr_path.setText(s.get("lightroom_executable", ""))
 
@@ -136,6 +151,7 @@ class SettingsDialog(QDialog):
         keywords = [k.strip() for k in kw_raw.split(",") if k.strip()]
 
         self._settings.update({
+            "detect_distinct_dates": self._detect_dates.isChecked(),
             "default_destination": self._dest_edit.text().strip(),
             "photographer_name": self._name_edit.text().strip(),
             "copyright_template": self._copyright_edit.text().strip() or "© {year} {name}",

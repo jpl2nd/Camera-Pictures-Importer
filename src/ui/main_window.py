@@ -27,7 +27,7 @@ from typing import Optional
 from PySide6.QtCore import Qt, QThread, Signal, QObject
 from PySide6.QtGui import QAction, QFont
 from PySide6.QtWidgets import (
-    QFileDialog, QFormLayout, QGroupBox, QHBoxLayout,
+    QDialog, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout,
     QLabel, QLineEdit, QMainWindow, QMenuBar, QMessageBox,
     QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy,
     QVBoxLayout, QWidget,
@@ -37,6 +37,7 @@ from .. import config as cfg
 from ..analyzer import AnalysisConfig, analyze_files, summarize
 from ..importer import ImportSession, FileResult, run_import, scan_source_folder, open_in_lightroom
 from .settings_dialog import SettingsDialog
+from .date_label_dialog import DateLabelDialog, scan_dates
 
 
 # ─── Worker thread ───────────────────────────────────────────────────────────
@@ -275,6 +276,31 @@ class MainWindow(QMainWindow):
         label = self._label_edit.text().strip()
         shoot_type = self._type_edit.text().strip()
 
+        # ── Optional: multi-date detection ──────────────────────────────────
+        date_labels: dict[str, str] = {}
+        if self._settings.get("detect_distinct_dates", False):
+            self._status_label.setText("Scanning for shooting dates…")
+            from PySide6.QtWidgets import QApplication
+            QApplication.processEvents()
+
+            try:
+                files = scan_source_folder(Path(src))
+                date_info = scan_dates(files)
+            except Exception as e:
+                QMessageBox.critical(self, "Scan Error", f"Could not scan source folder:\n{e}")
+                self._status_label.setText("")
+                return
+
+            self._status_label.setText("")
+
+            if len(date_info) > 1:
+                dlg = DateLabelDialog(date_info, default_label=label, parent=self)
+                if dlg.exec() != QDialog.Accepted:
+                    return  # user cancelled
+                date_labels = dlg.result_labels()
+            # Single date: no dialog needed, use session label as-is
+
+        # ── Build session and start worker ───────────────────────────────────
         session = ImportSession(
             source_folder=Path(src),
             destination_root=Path(dest),
@@ -285,6 +311,7 @@ class MainWindow(QMainWindow):
             extra_keywords=self._settings.get("default_keywords", []),
             open_in_lightroom=self._settings.get("open_lightroom_on_import", False),
             lightroom_path=self._settings.get("lightroom_executable", ""),
+            date_labels=date_labels,
         )
 
         self._settings["last_label"] = label
